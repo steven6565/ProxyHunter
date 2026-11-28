@@ -1,7 +1,7 @@
 {
   "version": "4.0.0",
-  "timestamp": "2026-11-28T19:14:33Z",
-  "workspace": "/data/user/0/ai.antigem/files/usr/tmp/proxyhunter-v2-tests-sjugsyy4",
+  "timestamp": "2026-11-28T19:55:37Z",
+  "workspace": "/data/user/0/ai.antigem/files/usr/tmp/proxyhunter-v2-tests-nw3unue3",
   "results": [
     {
       "name": "01_python_syntax_compilation",
@@ -36,7 +36,7 @@
     {
       "name": "07_gateway_startup",
       "status": "PASS",
-      "detail": "endpoint=http://127.0.0.1:38437, running=True"
+      "detail": "endpoint=http://127.0.0.1:38539, running=True"
     },
     {
       "name": "08_single_stable_endpoint",
@@ -116,7 +116,7 @@
     {
       "name": "23_automatic_pool_refresh",
       "status": "PASS",
-      "detail": "callback calls=1, last_refresh=2026-11-28T19:13:54Z"
+      "detail": "callback calls=1, last_refresh=2026-11-28T19:54:15Z"
     },
     {
       "name": "24_graceful_shutdown",
@@ -131,7 +131,7 @@
     {
       "name": "26_concurrency_benchmarks",
       "status": "PASS",
-      "detail": "worst success rate=100.0%; 10:10/10@230.7rps; 50:50/50@290.0rps; 100:100/100@207.6rps; 200:200/200@144.8rps; 500:500/500@189.6rps"
+      "detail": "worst success rate=100.0%; 10:10/10@177.4rps; 50:50/50@245.5rps; 100:100/100@197.5rps; 200:200/200@136.7rps; 500:500/500@156.1rps"
     },
     {
       "name": "27_memory_leak_check",
@@ -146,7 +146,7 @@
     {
       "name": "30_long_duration_stability",
       "status": "PASS",
-      "detail": "30s run, 908 successful requests, gateway running=True"
+      "detail": "30s run, 756 successful requests, gateway running=True"
     },
     {
       "name": "29_output_file_integrity",
@@ -181,32 +181,32 @@
     "10": {
       "requests": 10,
       "ok": 10,
-      "seconds": 0.04,
-      "rps": 230.7
+      "seconds": 0.06,
+      "rps": 177.4
     },
     "50": {
       "requests": 50,
       "ok": 50,
-      "seconds": 0.17,
-      "rps": 290.0
+      "seconds": 0.2,
+      "rps": 245.5
     },
     "100": {
       "requests": 100,
       "ok": 100,
-      "seconds": 0.48,
-      "rps": 207.6
+      "seconds": 0.51,
+      "rps": 197.5
     },
     "200": {
       "requests": 200,
       "ok": 200,
-      "seconds": 1.38,
-      "rps": 144.8
+      "seconds": 1.46,
+      "rps": 136.7
     },
     "500": {
       "requests": 500,
       "ok": 500,
-      "seconds": 2.64,
-      "rps": 189.6
+      "seconds": 3.2,
+      "rps": 156.1
     }
   }
 }
