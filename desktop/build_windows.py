@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 
 HIDDEN = [
-    "backend", "backend.controller", "backend.connection_store", "selftest_mode",
+    "backend", "backend.controller", "backend.connection_store", "backend.local_controller", "selftest_mode",
     "shared", "shared.exports",
     "proxyhunter.checker", "proxyhunter.config", "proxyhunter.dashboard",
     "proxyhunter.discovery", "proxyhunter.gateway", "proxyhunter.geo",

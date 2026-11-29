@@ -76,13 +76,19 @@ def load_connection() -> dict:
                 api_key = raw.decode("utf-8")
         except (ValueError, UnicodeDecodeError):
             api_key = ""
-    return {"url": str(data.get("url") or "").rstrip("/"), "api_key": api_key}
+    url = str(data.get("url") or "").rstrip("/")
+    mode = str(data.get("mode") or ("remote" if url else "local"))
+    return {"url": url, "api_key": api_key, "mode": mode}
 
 
-def save_connection(url: str, api_key: str) -> None:
+def save_connection(url: str, api_key: str, mode: str = "") -> None:
     """Atomically persist the connection, encrypting the key with DPAPI."""
     CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
-    payload: dict[str, str] = {"url": str(url).rstrip("/")}
+    url = str(url).rstrip("/")
+    payload: dict[str, str] = {
+        "url": url,
+        "mode": mode or ("remote" if url else "local"),
+    }
     if api_key:
         raw = api_key.encode("utf-8")
         protected = _dpapi(raw, protect=True)

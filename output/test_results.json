@@ -1,12 +1,12 @@
 {
   "version": "4.0.0",
-  "timestamp": "2026-11-28T19:55:37Z",
-  "workspace": "/data/user/0/ai.antigem/files/usr/tmp/proxyhunter-v2-tests-nw3unue3",
+  "timestamp": "2026-11-29T16:45:55Z",
+  "workspace": "/data/user/0/ai.antigem/files/usr/tmp/proxyhunter-v2-tests-anlu0zhz",
   "results": [
     {
       "name": "01_python_syntax_compilation",
       "status": "PASS",
-      "detail": "compiled 35 files"
+      "detail": "compiled 36 files"
     },
     {
       "name": "02_dependency_installation",
@@ -36,7 +36,7 @@
     {
       "name": "07_gateway_startup",
       "status": "PASS",
-      "detail": "endpoint=http://127.0.0.1:38539, running=True"
+      "detail": "endpoint=http://127.0.0.1:41387, running=True"
     },
     {
       "name": "08_single_stable_endpoint",
@@ -66,12 +66,12 @@
     {
       "name": "13_socks4_upstream",
       "status": "PASS",
-      "detail": "(200, '208.67.222.222')"
+      "detail": "(200, '1.1.1.1')"
     },
     {
       "name": "14_socks5_upstream",
       "status": "PASS",
-      "detail": "(200, '208.67.220.220')"
+      "detail": "(200, '1.1.1.1')"
     },
     {
       "name": "15_failed_proxy_handling",
@@ -116,7 +116,7 @@
     {
       "name": "23_automatic_pool_refresh",
       "status": "PASS",
-      "detail": "callback calls=1, last_refresh=2026-11-28T19:54:15Z"
+      "detail": "callback calls=1, last_refresh=2026-11-29T16:45:06Z"
     },
     {
       "name": "24_graceful_shutdown",
@@ -131,12 +131,12 @@
     {
       "name": "26_concurrency_benchmarks",
       "status": "PASS",
-      "detail": "worst success rate=100.0%; 10:10/10@177.4rps; 50:50/50@245.5rps; 100:100/100@197.5rps; 200:200/200@136.7rps; 500:500/500@156.1rps"
+      "detail": "worst success rate=100.0%; 10:10/10@82.3rps; 50:50/50@89.1rps; 100:100/100@89.8rps; 200:200/200@81.6rps; 500:500/500@80.0rps"
     },
     {
       "name": "27_memory_leak_check",
       "status": "PASS",
-      "detail": "growth=0.07 MB over 200 requests"
+      "detail": "growth=0.06 MB over 200 requests"
     },
     {
       "name": "28_fd_leak_check",
@@ -181,32 +181,32 @@
     "10": {
       "requests": 10,
       "ok": 10,
-      "seconds": 0.06,
-      "rps": 177.4
+      "seconds": 0.12,
+      "rps": 82.3
     },
     "50": {
       "requests": 50,
       "ok": 50,
-      "seconds": 0.2,
-      "rps": 245.5
+      "seconds": 0.56,
+      "rps": 89.1
     },
     "100": {
       "requests": 100,
       "ok": 100,
-      "seconds": 0.51,
-      "rps": 197.5
+      "seconds": 1.11,
+      "rps": 89.8
     },
     "200": {
       "requests": 200,
       "ok": 200,
-      "seconds": 1.46,
-      "rps": 136.7
+      "seconds": 2.45,
+      "rps": 81.6
     },
     "500": {
       "requests": 500,
       "ok": 500,
-      "seconds": 3.2,
-      "rps": 156.1
+      "seconds": 6.25,
+      "rps": 80.0
     }
   }
 }

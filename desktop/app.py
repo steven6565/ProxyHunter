@@ -41,6 +41,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from backend.remote_controller import RemoteBackendController, RemoteBackendWorker, load_connection, save_connection
+from backend.local_controller import LocalBackendController
 from shared.exports import default_export_dir, export_history, suggested_name, delete_export, export_proxies
 from proxyhunter.models import Proxy
 
@@ -86,12 +87,19 @@ class ProxyHunterApp(tk.Tk):
         self.configure(bg=CHARCOAL)
         self.events: queue.Queue = queue.Queue()
         conn = load_connection()
-        if not conn.get("url"):
+        if not conn.get("url") and conn.get("mode") != "local":
             self._connection_setup()
             conn = load_connection()
-        self.controller = RemoteBackendController(on_event=lambda k, d: self.events.put((k, d)),
-                                                url=conn.get("url", ""), api_key=conn.get("api_key", ""))
-        self.worker = RemoteBackendWorker(self.controller)
+        self.backend_mode = "Local (in-process)" if (conn.get("mode") == "local" or not conn.get("url")) else "Remote"
+        on_event = lambda k, d: self.events.put((k, d))
+        if self.backend_mode.startswith("Local"):
+            # Default: run discovery/validation/gateway locally. VPS later.
+            self.controller = LocalBackendController(on_event=on_event)
+            self.worker = self.controller.worker
+        else:
+            self.controller = RemoteBackendController(on_event=on_event,
+                                                      url=conn.get("url", ""), api_key=conn.get("api_key", ""))
+            self.worker = RemoteBackendWorker(self.controller)
         self.pending: list = []
         threading.Thread(target=self._stats_loop, daemon=True).start()
         self.dark = True
@@ -110,19 +118,21 @@ class ProxyHunterApp(tk.Tk):
             threading.Thread(target=self._auto_update_loop, daemon=True).start()
 
     def _connection_setup(self) -> None:
+        """Default to local mode; remote/VPS is opt-in for later."""
         import os
-        url = os.environ.get("PROXYHUNTER_BACKEND_URL")
+        url = os.environ.get("PROXYHUNTER_BACKEND_URL", "").strip()
         if url:
-            save_connection(url, os.environ.get("PROXYHUNTER_API_KEY", ""))
+            save_connection(url, os.environ.get("PROXYHUNTER_API_KEY", ""), mode="remote")
             return
-        import tkinter.simpledialog as sd
-        url = sd.askstring("Backend connection", "Enter backend HTTPS URL:", initialvalue="https://")
-        if not url:
-            url = ""
-        key = sd.askstring("Backend connection", "Enter API key:", show="*")
-        if key is None:
-            key = ""
-        save_connection(url, key)
+        # Local mode is the default: no VPS, no dialog, no key needed.
+        save_connection("", "", mode="local")
+
+    def _use_local_backend(self) -> None:
+        save_connection("", "", mode="local")
+        messagebox.showinfo("ProxyHunter", "Local backend selected. Restart the app to apply.")
+
+    def _use_remote_backend(self) -> None:
+        self._change_connection()
 
     def _stats_loop(self) -> None:
         import asyncio
@@ -464,8 +474,12 @@ class ProxyHunterApp(tk.Tk):
         tk.Entry(card, textvariable=self.timeout_var, bg=SURFACE2, fg=TEXT, width=8, bd=0).pack(anchor="w", padx=14, pady=4, ipady=6)
         tk.Button(card, text="Save", bg=ACCENT, fg="white", bd=0, padx=10, pady=6,
                   command=self._save_settings).pack(anchor="w", padx=14, pady=6)
-        tk.Button(card, text="Change Backend Connection", bg=SURFACE2, fg=TEXT, bd=0,
-                  padx=10, pady=6, command=self._change_connection).pack(anchor="w", padx=14, pady=4)
+        tk.Label(card, text=f"Backend: {getattr(self, 'backend_mode', 'Local')}", bg=SURFACE, fg=GREEN,
+                 font=("Segoe UI", 10, "bold")).pack(anchor="w", padx=14, pady=2)
+        tk.Button(card, text="Use Local Backend (default)", bg=GREEN, fg="white", bd=0,
+                  padx=10, pady=6, command=self._use_local_backend).pack(anchor="w", padx=14, pady=4)
+        tk.Button(card, text="Use Remote Backend (VPS, later)", bg=SURFACE2, fg=TEXT, bd=0,
+                  padx=10, pady=6, command=self._use_remote_backend).pack(anchor="w", padx=14, pady=4)
         tk.Button(card, text="Toggle Dark / Light", bg=SURFACE2, fg=TEXT, bd=0,
                   padx=10, pady=6, command=self._toggle_theme).pack(anchor="w", padx=14, pady=4)
         self.lite_var = tk.BooleanVar(value=self.lite_mode)
@@ -501,7 +515,7 @@ class ProxyHunterApp(tk.Tk):
         for line in (
             "ProxyHunter v4.0.0 — Windows Desktop Edition",
             "Modern UI, server-side discovery/validation, verified updates.",
-            "The rotating gateway is managed by your configured backend.",
+            "Local mode: discovery, validation and gateway run in this app; remote backend optional.",
             "No browser engine bundled. Lightweight Tkinter UI.",
         ):
             tk.Label(card, text=line, bg=SURFACE, fg=TEXT).pack(anchor="w", padx=14, pady=2)
@@ -719,10 +733,11 @@ class ProxyHunterApp(tk.Tk):
                            initialvalue=current.get("api_key", ""))
         if key is None:
             return
-        save_connection(url, key)
-        self.controller.base_url = url.rstrip("/")
-        self.controller.api_key = key
-        messagebox.showinfo("ProxyHunter", "Connection saved. Restart the app to reconnect.")
+        save_connection(url, key, mode="remote")
+        if hasattr(self.controller, "base_url"):
+            self.controller.base_url = url.rstrip("/")
+            self.controller.api_key = key
+        messagebox.showinfo("ProxyHunter", "Remote backend saved. Restart the app to switch.")
 
     def _save_settings(self):
         try:

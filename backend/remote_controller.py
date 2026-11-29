@@ -29,9 +29,10 @@ class RemoteBackendController:
         conn = load_connection()
         env_url = os.environ.get("PROXYHUNTER_BACKEND_URL", "").strip()
         self.base_url = (url or env_url or conn.get("url", "")).rstrip("/")
-        self.api_key = api_key or (
-            os.environ.get("PROXYHUNTER_API_KEY", "") if env_url else conn.get("api_key", "")
-        )
+        if env_url:
+            self.api_key = api_key or os.environ.get("PROXYHUNTER_API_KEY", "") or conn.get("api_key", "")
+        else:
+            self.api_key = api_key or conn.get("api_key", "")
         self.config = {
             "workers": {"count": 50},
             "timeout_seconds": 8,

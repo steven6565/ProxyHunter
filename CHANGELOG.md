@@ -2,6 +2,8 @@
 
 ## v4.0.0 — Centralized backend + lightweight Windows client (2026-11-28)
 
+> **Update (local-first):** the released EXE defaults to a **local in-process backend** (localhost mode). The VPS/remote backend is kept intact and is opt-in from Settings for later. Server/deployment files and all endpoints remain unchanged.
+
 ### Architecture
 - New Linux backend (`server/`, FastAPI) wrapping the proven `BackendController`/`BackendWorker`. One-command installer `sudo bash server/install-server.sh` (systemd + Daytona/nohup fallback, random API key, `.env` 0600, health check) and `server/DEPLOYMENT.md` (VPS, Caddy HTTPS, Daytona port-forwarding, management commands).
 - Windows EXE is a thin `RemoteBackendController`/`RemoteBackendWorker` HTTP client; no local discovery/validation/export. Connection remembered at `%APPDATA%\ProxyHunter\connection.json`, API key protected with Windows DPAPI (owner-only fallback for Wine/Winlator); first-launch setup asks once; future updates preserve it.
