@@ -21,9 +21,10 @@
 - CI updater test: replace + version + relaunch, corrupt pre-check, real rollback with a valid-but-wrong EXE.
 
 ### Tests (evidence)
-- 34/34 `python3 tests/test_suite.py` PASS (added `34_update_manifest_verification`); `python3 -m compileall` clean.
-- GitHub Actions Windows CI `build-windows.yml` PASS (final run **46180193060**).
-- Packaged EXE selftest on clean Windows Server 2022: `ok:true`, 19 sources / 16 enabled, `discovered=42585`, `export_total=17752`, `json_verified/csv_verified/txt_verified=true`, `gateway_ok=true`, `auth_ok=true`, `connection_saved=true`, `resources_ok=true`, `duration≈7.6s`.
+- 35/35 `python3 tests/test_suite.py` PASS (added `34_update_manifest_verification`, `35_local_first_connection`); `python3 -m compileall` clean.
+- GitHub Actions Windows CI `build-windows.yml` PASS (final run **46290676847**), including the new packaged local-backend smoke test.
+- Packaged EXE **remote** selftest on clean Windows Server 2022: `ok:true`, 19 sources / 16 enabled, `discovered=50741`, `export_total=21244`, `json_verified/csv_verified/txt_verified=true`, `gateway_ok=true`, `auth_ok=true`, `connection_saved=true`, `resources_ok=true`.
+- Packaged EXE **local** selftest (`--selftest-local`, no server): `ok:true`, `mode=local`, 19 sources / 16 enabled, `discovered=21244`, `checked=25`, `working=13`, 3 exports (`export_total=39`), `gateway_ok=true`, `connection_saved=true`, `resources_ok=true`.
 - Updater replace / version / rollback smoke test PASS.
 - **NOT TESTED:** real VPS/Daytona deployment and HTTPS reverse proxy, Winlator/Wine runtime, physical Android device (out of scope). No claim of these is made.
 - Android app intentionally unchanged. No signing key is committed; artifacts are unsigned unless a signing certificate secret is configured.

@@ -5,8 +5,8 @@
 ## v4.0.0 highlights
 
 - **One-command backend install:** `sudo bash server/install-server.sh` → systemd `proxyhunter-backend`, random API key in `.env`, health check. See `server/DEPLOYMENT.md` (VPS, Caddy HTTPS, Daytona port-forwarding, `start/stop/restart/status/logs/update-server.sh`).
-- **Windows client:** defaults to **Local backend (in-process)** — no VPS/URL/key needed; remote mode opt-in from Settings for later; first-launch remote setup saved to `%APPDATA%\ProxyHunter\connection.json`; no local heavy work; modern UI, dark/light, Lite Mode preserved; internal URLs/ports hidden (Advanced Diagnostics only).
-- **Non-interactive packaged selftest:** `ProxyHunter.exe --selftest` or `PROXYHUNTER_SELFTEST=1`, `PROXYHUNTER_BACKEND_URL`/`PROXYHUNTER_API_KEY`, verifies real backend/auth/sources/discovery/export (TXT/CSV/JSON content)/gateway/resources, 165s watchdog, writes `selftest.json`, exit 0 only on success; bounded 180s `WaitForExit`, diagnostics, always-cleanup.
+- **Windows client:** defaults to **Local backend (in-process)** — discovery, validation, exports and gateway run inside the EXE with no VPS/URL/key; remote mode is opt-in from Settings for later; connection saved to `%APPDATA%\ProxyHunter\connection.json`; modern UI, dark/light, Lite Mode preserved; internal URLs/ports hidden (Advanced Diagnostics only).
+- **Non-interactive packaged selftest:** `ProxyHunter.exe --selftest-local` verifies the default in-process backend (discovery/validation/exports/gateway/resources) with no server; `ProxyHunter.exe --selftest` (or `PROXYHUNTER_SELFTEST=1` with `PROXYHUNTER_BACKEND_URL`/`PROXYHUNTER_API_KEY`) verifies a real backend/auth/sources/discovery/export (TXT/CSV/JSON content)/gateway/resources. 165s watchdog, writes `selftest.json`, exit 0 only on success; bounded 210s `WaitForExit`, diagnostics, always-cleanup.
 - **Verified updater:** manifest HMAC-SHA256 + artifact SHA-256 (or published `SHA256SUMS.txt`) → `ProxyHunterUpdater.exe` → graceful close → wait for unlock → replace → version verify → relaunch → **rollback**; new **Restart and Update**; no `os.kill(pid, 0)`.
 - Portable EXE + Inno Setup + updater helper + source zip + signed-format `ProxyHunter_v4.0.0_manifest.json` + `SHA256SUMS.txt`. No signing key committed; unsigned unless a certificate secret is configured.
 
@@ -28,8 +28,8 @@ Download `ProxyHunter_v4.0.0_Windows.exe` (or `ProxyHunter_v4.0.0_Setup.exe` / p
 
 ### 3. Verified evidence
 
-- `34/34` backend tests PASS (`python3 tests/test_suite.py`); `python3 -m compileall` clean.
-- Windows CI PASS (run 46180193060): packaged EXE selftest `ok:true`, 19 sources / 16 enabled, `discovered=42585`, `export_total=17752`, JSON/CSV/TXT verified, gateway ONLINE, auth + connection round-trip, bundled resources; updater replace/version/rollback PASS.
+- `35/35` backend tests PASS (`python3 tests/test_suite.py`); `python3 -m compileall` clean.
+- Windows CI PASS (run 46290676847): packaged **remote** selftest `ok:true` — 19 sources / 16 enabled, `discovered=50741`, `export_total=21244`, JSON/CSV/TXT verified, gateway ONLINE, auth + connection round-trip, bundled resources; packaged **local** selftest `ok:true`, `mode=local` — `discovered=21244`, `checked=25`, `working=13`, 3 exports, gateway ONLINE; updater replace/version/rollback PASS.
 - **NOT TESTED in this environment:** real VPS/Daytona deployment + HTTPS reverse proxy, Winlator/Wine runtime, physical Android. No claim of these is made. `server/DEPLOYMENT.md` gives exact commands for a real VPS.
 
 ### Android
