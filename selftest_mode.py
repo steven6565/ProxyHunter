@@ -346,3 +346,186 @@ def run_selftest() -> int:
     _write_result(payload)
     _log(f"done ok={payload['ok']} duration={payload['duration_seconds']}s")
     return 0 if payload["ok"] else 1
+
+
+def run_local_selftest() -> int:
+    """Verify the packaged app's default local (in-process) backend.
+
+    No server, no network service and no API key: discovery, validation,
+    export and the rotating gateway all run inside the packaged EXE.  This is
+    the mode a fresh Windows install uses, so it must be tested separately
+    from the remote/VPS selftest above.
+    """
+    started = time.monotonic()
+    LOG_FILE.write_text("", encoding="utf-8")
+    _log(
+        "local start version=%s frozen=%s argv=%r cwd=%s meipass=%s"
+        % (VERSION, bool(getattr(sys, "frozen", False)), sys.argv, Path.cwd(),
+           getattr(sys, "_MEIPASS", ""))
+    )
+    threading.Thread(target=_watchdog, name="selftest-watchdog", daemon=True).start()
+
+    payload: dict = {
+        "ok": False,
+        "mode": "local",
+        "version": VERSION,
+        "sections": SECTIONS,
+        "argv": sys.argv,
+        "frozen": bool(getattr(sys, "frozen", False)),
+        "sources_total": 0,
+        "sources_enabled": 0,
+        "discovered": 0,
+        "checked": 0,
+        "export_files": [],
+        "json_verified": False,
+        "csv_verified": False,
+        "txt_verified": False,
+        "gateway_ok": False,
+        "connection_saved": False,
+        "resources_ok": False,
+    }
+
+    # The default connection must persist as local and must not require a URL.
+    try:
+        from backend.connection_store import load_connection, save_connection
+
+        save_connection("", "", mode="local")
+        stored = load_connection()
+        payload["connection_saved"] = stored.get("mode") == "local" and not stored.get("url")
+        _log(f"local connection saved={payload['connection_saved']} stored_mode={stored.get('mode')}")
+    except Exception as exc:  # noqa: BLE001
+        payload["connection_error"] = f"{type(exc).__name__}: {exc}"
+        _log(payload["connection_error"])
+
+    export_dir = Path.cwd() / "exports"
+    export_dir.mkdir(parents=True, exist_ok=True)
+
+    try:
+        import asyncio
+
+        from backend.local_controller import LocalBackendController
+
+        controller = LocalBackendController()
+    except Exception as exc:  # noqa: BLE001
+        payload["error"] = f"local backend import failed: {type(exc).__name__}: {exc}"
+        _write_result(payload)
+        return 1
+
+    async def scenario() -> None:
+        try:
+            sources = controller.sources()
+            payload["sources_total"] = len(sources)
+            payload["sources_enabled"] = sum(1 for item in sources if item.get("enabled", True))
+            _log(f"local sources total={payload['sources_total']} enabled={payload['sources_enabled']}")
+
+            try:
+                proxies = await asyncio.wait_for(controller.discover(workers=50), DISCOVERY_SECONDS)
+            except asyncio.TimeoutError:
+                proxies = []
+                payload["discover_error"] = f"discovery exceeded {DISCOVERY_SECONDS}s"
+                _log(payload["discover_error"])
+            payload["discovered"] = len(proxies)
+            _log(f"local discovered={payload['discovered']}")
+
+            await controller.refresh_stats()
+            stats = controller.stats()
+            payload["stats_discovered"] = int(stats.get("discovered", 0) or 0)
+            payload["stats_unique"] = int(stats.get("unique", 0) or 0)
+
+            # Validate a small sample so exports contain real working rows.
+            try:
+                checked = await asyncio.wait_for(controller.check(limit=25), 90)
+            except asyncio.TimeoutError:
+                checked = []
+                payload["check_error"] = "validation exceeded 90s"
+                _log(payload["check_error"])
+            payload["checked"] = len(checked)
+            payload["working"] = sum(1 for p in checked if getattr(p, "working", False))
+            _log(f"local checked={payload['checked']} working={payload['working']}")
+
+            try:
+                files = controller.export(
+                    str(export_dir), "selftest_local",
+                    formats=("txt", "csv", "json"), address_format="ip_port",
+                )
+            except Exception as exc:  # noqa: BLE001
+                files = []
+                payload["export_error"] = f"{type(exc).__name__}: {exc}"
+                _log(payload["export_error"])
+            payload["export_files"] = [Path(str(f.get("path", f.get("name", "")))).name for f in files]
+            payload["export_total"] = sum(int(f.get("count", 0) or 0) for f in files)
+            _log(f"local exports={payload['export_files']} total={payload['export_total']}")
+
+            json_path = export_dir / "selftest_local.json"
+            csv_path = export_dir / "selftest_local.csv"
+            txt_path = export_dir / "selftest_local.txt"
+            if json_path.is_file():
+                try:
+                    data = json.loads(json_path.read_text(encoding="utf-8"))
+                    proxies_json = data.get("proxies", [])
+                    payload["json_verified"] = (
+                        isinstance(proxies_json, list)
+                        and int(data.get("total", -1)) == len(proxies_json)
+                        and len(proxies_json) > 0
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    payload["json_error"] = f"{type(exc).__name__}: {exc}"
+            if csv_path.is_file():
+                try:
+                    lines = csv_path.read_text(encoding="utf-8").splitlines()
+                    payload["csv_verified"] = bool(lines) and "host" in lines[0] and "port" in lines[0] and len(lines) >= 2
+                except Exception as exc:  # noqa: BLE001
+                    payload["csv_error"] = f"{type(exc).__name__}: {exc}"
+            if txt_path.is_file():
+                payload["txt_verified"] = txt_path.stat().st_size > 0
+
+            try:
+                started_gateway = await asyncio.wait_for(controller.gateway_start(), 30)
+                snapshot = controller.gateway.snapshot()
+                payload["gateway"] = snapshot
+                payload["gateway_ok"] = bool(
+                    started_gateway and str(snapshot.get("status", "")).upper() == "ONLINE"
+                )
+                await asyncio.wait_for(controller.gateway_stop(), 30)
+                payload["gateway_stopped"] = not controller.gateway.running
+            except Exception as exc:  # noqa: BLE001
+                payload["gateway_error"] = f"{type(exc).__name__}: {exc}"
+                _log(payload["gateway_error"])
+            _log(f"local gateway_ok={payload['gateway_ok']}")
+        finally:
+            try:
+                controller.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+    try:
+        asyncio.run(scenario())
+    except Exception as exc:  # noqa: BLE001
+        payload["error"] = f"{type(exc).__name__}: {exc}"
+        _log(payload["error"])
+
+    resource_root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+    payload["resources_ok"] = (resource_root / "sources.json").is_file() and (
+        resource_root / "config.json"
+    ).is_file()
+    payload["resource_root"] = str(resource_root)
+    _log(f"local resources_ok={payload['resources_ok']} root={resource_root}")
+
+    payload["duration_seconds"] = round(time.monotonic() - started, 2)
+    payload["ok"] = bool(
+        payload.get("connection_saved")
+        and payload.get("sources_total", 0) > 0
+        and payload.get("sources_enabled", 0) > 0
+        and payload.get("discovered", 0) > 0
+        and payload.get("checked", 0) > 0
+        and payload.get("working", 0) > 0
+        and len(payload.get("export_files", [])) == 3
+        and payload.get("json_verified")
+        and payload.get("csv_verified")
+        and payload.get("txt_verified")
+        and payload.get("gateway_ok")
+        and payload.get("resources_ok")
+    )
+    _write_result(payload)
+    _log(f"local done ok={payload['ok']} duration={payload['duration_seconds']}s")
+    return 0 if payload["ok"] else 1

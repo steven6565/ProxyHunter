@@ -26,7 +26,7 @@ from pathlib import Path
 SRC = Path(__file__).resolve().parent.parent
 WORK = Path(tempfile.mkdtemp(prefix="proxyhunter-v2-tests-"))
 
-for name in ("proxyhunter", "main.py", "bootstrap.py", "config.json", "sources.json", "requirements.txt", "tests"):
+for name in ("proxyhunter", "backend", "shared", "main.py", "bootstrap.py", "config.json", "sources.json", "requirements.txt", "tests"):
     src = SRC / name
     if src.is_dir():
         shutil.copytree(src, WORK / name, ignore=shutil.ignore_patterns("__pycache__"))
@@ -836,6 +836,41 @@ def test_packaged_sources_seeding() -> None:
     )
 
 
+def test_local_first_connection() -> None:
+    """Legacy remote configs boot local; mode survives a save/load round-trip."""
+    import backend.connection_store as store
+
+    original = store.CONFIG_PATH
+    target = WORK / "connection" / "connection.json"
+    store.CONFIG_PATH = target
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(
+            json.dumps({"url": "https://old-vps.example", "api_key": "old-key"}),
+            encoding="utf-8",
+        )
+        legacy = store.load_connection()
+        store.save_connection("", "", mode="local")
+        local = store.load_connection()
+        store.save_connection("https://new-vps.example", "new-key", mode="remote")
+        remote = store.load_connection()
+        ok = (
+            legacy.get("mode") == "local"
+            and local.get("mode") == "local"
+            and not local.get("url")
+            and remote.get("mode") == "remote"
+            and remote.get("url") == "https://new-vps.example"
+        )
+        record(
+            "35_local_first_connection",
+            "PASS" if ok else "FAIL",
+            f"legacy={legacy.get('mode')}, local={local.get('mode')}, "
+            f"remote={remote.get('mode')}",
+        )
+    finally:
+        store.CONFIG_PATH = original
+
+
 async def main_async() -> None:
     test_syntax()
     test_dependencies()
@@ -848,6 +883,7 @@ async def main_async() -> None:
     await test_security_dns_and_loopback()
     test_packaged_sources_seeding()
     test_update_manifest_verification()
+    test_local_first_connection()
 
 
 def main() -> None:

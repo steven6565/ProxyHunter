@@ -20,6 +20,11 @@ def _selftest_requested() -> bool:
     return any(str(arg).lower() in ("--selftest", "/selftest") for arg in sys.argv[1:])
 
 
+def _local_selftest_requested() -> bool:
+    """True for ``--selftest-local``: packaged local-backend smoke test."""
+    return any(str(arg).lower() in ("--selftest-local", "/selftest-local") for arg in sys.argv[1:])
+
+
 # Handle non-GUI modes before importing Tkinter, the GUI, the updater or the
 # remote-controller stack.  This keeps the packaged EXE completely
 # non-interactive and prevents modal dialogs/background threads from hanging CI.
@@ -27,6 +32,11 @@ if __name__ == "__main__" and "--version" in sys.argv:
     _version_file = Path(os.environ.get("PROXYHUNTER_VERSION_FILE", "version.txt"))
     _version_file.write_text("4.0.0", encoding="utf-8")
     raise SystemExit(0)
+
+if __name__ == "__main__" and _local_selftest_requested():
+    from selftest_mode import run_local_selftest
+
+    raise SystemExit(run_local_selftest())
 
 if __name__ == "__main__" and _selftest_requested():
     from selftest_mode import run_selftest
@@ -950,6 +960,10 @@ class ProxyHunterApp(tk.Tk):
 def main():
     # Fallback for unusual launchers that import this module instead of running
     # it as __main__.  The early dispatch above is the normal path.
+    if _local_selftest_requested():
+        from selftest_mode import run_local_selftest
+
+        raise SystemExit(run_local_selftest())
     if _selftest_requested():
         from selftest_mode import run_selftest
 

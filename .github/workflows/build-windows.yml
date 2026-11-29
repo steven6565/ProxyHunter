@@ -103,6 +103,44 @@ jobs:
             Write-Host "--- backend stdout ---"; Get-Content backend-data/server.out -ErrorAction SilentlyContinue
             Write-Host "--- backend stderr ---"; Get-Content backend-data/server.err -ErrorAction SilentlyContinue
           }
+      - name: Packaged EXE local-backend smoke test (no server)
+        timeout-minutes: 5
+        run: |
+          # Fresh installs must work with no VPS, URL or API key: the EXE runs
+          # discovery, validation, export and the gateway in-process.
+          New-Item -ItemType Directory -Force -Path local-test | Out-Null
+          Copy-Item builds/ProxyHunter.exe local-test/ProxyHunter.exe -Force
+          Push-Location local-test
+          try {
+            $p = Start-Process -FilePath (Resolve-Path .\ProxyHunter.exe) -ArgumentList '--selftest-local' -PassThru
+            $exited = $p.WaitForExit(210000)
+            if (-not $exited) {
+              try { $p.Kill() } catch { }
+              Write-Host "--- selftest.log ---"; Get-Content selftest.log -ErrorAction SilentlyContinue
+              throw "Local selftest timed out after 210s"
+            }
+            Write-Host "Local selftest exit code: $($p.ExitCode)"
+            Write-Host "--- selftest.log ---"; Get-Content selftest.log -ErrorAction SilentlyContinue
+            if (!(Test-Path selftest.json)) { throw "Local selftest marker missing (exit $($p.ExitCode))" }
+            $result = Get-Content selftest.json -Raw | ConvertFrom-Json
+            if (-not $result.ok) { throw "Packaged local selftest failed: $($result.error)" }
+            if ($result.mode -ne 'local') { throw "Selftest did not run in local mode" }
+            if (-not $result.connection_saved) { throw "Local connection mode was not persisted" }
+            if ($result.sources_enabled -lt 1) { throw "No enabled sources in local mode" }
+            if ($result.discovered -lt 1) { throw "Local discovery returned no proxies" }
+            if ($result.checked -lt 1 -or $result.working -lt 1) { throw "Local validation produced no working proxies" }
+            if ($result.export_files.Count -ne 3) { throw "Expected 3 local export files, got $($result.export_files.Count)" }
+            if (-not $result.json_verified) { throw "Local JSON export failed verification" }
+            if (-not $result.csv_verified) { throw "Local CSV export failed verification" }
+            if (-not $result.txt_verified) { throw "Local TXT export failed verification" }
+            if (-not $result.gateway_ok) { throw "Local gateway did not reach ONLINE" }
+            if (-not $result.resources_ok) { throw "Packaged sources.json/config.json missing" }
+            if ($p.ExitCode -ne 0) { throw "Local selftest exited with $($p.ExitCode)" }
+            Write-Host "Local mode: sources=$($result.sources_total)/$($result.sources_enabled), discovered=$($result.discovered), checked=$($result.checked), working=$($result.working), exported=$($result.export_total)"
+            Get-Content selftest.json
+          } finally {
+            Pop-Location
+          }
       - name: Updater replace / version / rollback smoke test
         timeout-minutes: 3
         env:
@@ -155,6 +193,9 @@ jobs:
             clean-test/selftest.json
             clean-test/selftest.log
             clean-test/crash.log
+            local-test/selftest.json
+            local-test/selftest.log
+            local-test/exports
             backend-data/server.out
             backend-data/server.err
             updater-test/updater.log

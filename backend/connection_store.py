@@ -77,7 +77,9 @@ def load_connection() -> dict:
         except (ValueError, UnicodeDecodeError):
             api_key = ""
     url = str(data.get("url") or "").rstrip("/")
-    mode = str(data.get("mode") or ("remote" if url else "local"))
+    # Local-first: configs written before the mode field existed (v4.0.0
+    # remote builds) must still boot into local mode.  Remote is opt-in.
+    mode = str(data.get("mode") or "local")
     return {"url": url, "api_key": api_key, "mode": mode}
 
 
